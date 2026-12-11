@@ -1,0 +1,22 @@
+{
+  "home": "АРСЕНАЛ",
+  "away": "РЕАЛ",
+  "score": "2:4",
+  "hero": "КИЛИАН МБАППЕ",
+  "heroCaption": "ГЛАВНЫЙ ГЕРОЙ",
+  "stats": [
+    {
+      "label": "ГОЛЫ ХОЗЯЕВ",
+      "value": 2
+    },
+    {
+      "label": "ГОЛЫ ГОСТЕЙ",
+      "value": 4
+    }
+  ],
+  "handle": "@n7dosvistka",
+  "homeLogo": "",
+  "awayLogo": "",
+  "heroPhoto": "",
+  "brandLogo": ""
+}
