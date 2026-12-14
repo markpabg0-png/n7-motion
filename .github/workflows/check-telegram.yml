@@ -1,0 +1,68 @@
+name: N7 Telegram access check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/check-telegram.yml']
+
+permissions: {}
+
+jobs:
+  verify:
+    if: github.repository == 'markpabg0-png/n7-motion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check credentials and channel permission without posting
+        shell: bash
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 -I - <<'PY'
+          import http.client
+          import json
+          import os
+          import re
+          import sys
+          import urllib.parse
+
+          token = os.environ.get("BOT_TOKEN", "").strip()
+          if not token:
+              sys.exit("TELEGRAM_BOT_TOKEN is unavailable to this workflow.")
+          if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+              sys.exit("Invalid Telegram bot token format.")
+
+          def read_telegram(method, **params):
+              # Never log the secret-bearing URL, exception or raw API response.
+              conn = http.client.HTTPSConnection("api.telegram.org", timeout=15)
+              try:
+                  body = urllib.parse.urlencode(params)
+                  conn.request("POST", f"/bot{token}/{method}", body,
+                               {"Content-Type": "application/x-www-form-urlencoded"})
+                  response = conn.getresponse()
+                  if response.status == 401:
+                      sys.exit("Telegram rejected the token.")
+                  if response.status in (400, 403) and method == "getChatMember":
+                      sys.exit("Channel access unavailable. Check administrator membership.")
+                  if response.status != 200:
+                      sys.exit("Telegram API request failed.")
+                  payload = json.load(response)
+                  if payload.get("ok") is not True:
+                      sys.exit("Telegram did not confirm the request.")
+                  return payload["result"]
+              finally:
+                  conn.close()
+
+          try:
+              bot = read_telegram("getMe")
+              if bot.get("is_bot") is not True:
+                  sys.exit("Unexpected bot identity response.")
+              member = read_telegram("getChatMember", chat_id="@n7dosvistka", user_id=bot["id"])
+              if member["user"]["id"] != bot["id"] or member.get("status") != "administrator":
+                  sys.exit("Bot is not a channel administrator.")
+              if member.get("can_post_messages") is not True:
+                  sys.exit("Bot lacks permission to post in the channel.")
+          except Exception:
+              sys.exit("Could not verify access. Network failure or unexpected API response.")
+          print("Bot authentication and publication permission verified. No message sent.")
+          PY
